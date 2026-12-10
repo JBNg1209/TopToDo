@@ -2,6 +2,11 @@
 
 All notable user-facing or maintenance-relevant changes are recorded here.
 
+## Unreleased
+
+- Added expandable, automatically saved task notes in Today Top5 and Task Pool, with text colors, bold, italic, and strikethrough.
+- Task timestamps now reflect note text and formatting edits.
+
 ## 1.3.2
 
 - Added current-tab task search with live title matching, clear search, and no-results feedback.

@@ -673,3 +673,33 @@ struct AppStrings {
         }
     }
 }
+
+extension AppStrings {
+    var taskNote: String { noteText("Task Note", "备注", "備註") }
+    var addNote: String { noteText("Add a note…", "添加备注…", "新增備註…") }
+    var showNote: String { noteText("Show Task Note", "展开备注", "展開備註") }
+    var hideNote: String { noteText("Hide Task Note", "收起备注", "收合備註") }
+    var hasNote: String { noteText("Has Note", "已有备注", "已有備註") }
+    var emptyNote: String { noteText("Empty Note", "无备注", "無備註") }
+    var noteColor: String { noteText("Text Color", "文字颜色", "文字顏色") }
+    var noteBold: String { noteText("Bold", "加粗", "粗體") }
+    var noteItalic: String { noteText("Italic", "斜体", "斜體") }
+    var noteStrikethrough: String { noteText("Strikethrough", "删除线", "刪除線") }
+
+    func noteColorName(_ color: TodoNoteColor) -> String {
+        switch color {
+        case .standard: noteText("Default Color", "默认颜色", "預設顏色")
+        case .red: highlightName(.red)
+        case .blue: highlightName(.blue)
+        case .gray: highlightName(.gray)
+        }
+    }
+
+    private func noteText(_ english: String, _ simplified: String, _ traditional: String) -> String {
+        switch language {
+        case .english: english
+        case .simplifiedChinese: simplified
+        case .traditionalChinese: traditional
+        }
+    }
+}

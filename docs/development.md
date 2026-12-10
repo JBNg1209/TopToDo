@@ -44,7 +44,7 @@ Formatting uses the repository's `.swift-format` configuration, so local tools a
 
 ## UI smoke check
 
-`make ui-smoke` builds an app bundle, launches it with an isolated `TOPTODO_PERSISTENCE_URL`, and uses stable accessibility identifiers to add, complete, and move a task. It then verifies the temporary persistence file. It never opens the user's normal task data.
+`make ui-smoke` builds an app bundle, launches it with an isolated `TOPTODO_PERSISTENCE_URL`, and uses stable accessibility identifiers to add a task, edit its note, complete it, and move it. It then verifies the moved task and its note in the temporary persistence file. It never opens the user's normal task data.
 
 The script requires macOS Accessibility permission for the shell or terminal running it. It is intentionally local-only and is not part of CI because hosted runners do not provide reliable GUI accessibility permission. Do not use screen coordinates, localized labels, or visible text as automation selectors; add an accessibility identifier and label whenever a key interactive control is introduced.
 

@@ -108,6 +108,16 @@ persistentStore.setTodayHighlight(id: persistentTodayID, highlight: .red)
 persistentStore.setTodayAlarm(id: persistentTodayID, alarmAt: persistentAlarm)
 let longTermID = persistentStore.addTaskPoolItem(title: "Keep me")!.id
 persistentStore.setTaskPoolHighlight(id: longTermID, highlight: .blue)
+let formattedNote = [
+    TodoNoteRun(text: "设计 📝", style: TodoNoteStyle(color: .red, bold: true, italic: true, strikethrough: true)),
+    TodoNoteRun(text: "\nFollow up", style: TodoNoteStyle(color: .blue)),
+]
+let noteTimestampBeforeEdit = persistentStore.taskPoolItems[0].updatedAt
+persistentStore.updateNote(id: longTermID, note: formattedNote)
+let noteTimestamp = persistentStore.taskPoolItems[0].updatedAt
+expect(noteTimestamp > noteTimestampBeforeEdit, "A note edit should update the task timestamp")
+persistentStore.updateNote(id: longTermID, note: formattedNote)
+expect(persistentStore.taskPoolItems[0].updatedAt == noteTimestamp, "An unchanged note should keep the task timestamp")
 
 let savedJSON = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
 expect(!savedJSON.contains("todayKey"), "Saved state should not include date-based Today reset metadata")
@@ -120,6 +130,11 @@ expect(reloadedStore.todayItems[0].title == "Keep tomorrow", "Today tasks should
 expect(reloadedStore.todayItems[0].highlight == .red, "Today highlight color should persist across launches")
 expectDate(reloadedStore.todayItems[0].alarmAt, isCloseTo: persistentAlarm, "Today reminder should persist across launches")
 expect(reloadedStore.taskPoolItems.first?.highlight == .blue, "Task Pool highlight color should persist across launches")
+expect(reloadedStore.taskPoolItems.first?.note == formattedNote, "Formatted note should persist across launches")
+expect(reloadedStore.moveTaskPoolItemToToday(id: longTermID)?.note == formattedNote, "Moving to Today should preserve the note")
+expect(reloadedStore.moveTodayItemToTaskPool(id: longTermID)?.note == formattedNote, "Moving to Task Pool should preserve the note")
+reloadedStore.updateNote(id: longTermID, note: [])
+expect(TodoStore(persistenceURL: file).taskPoolItems.first?.note == nil, "Clearing a note should persist")
 
 let legacyJSON = """
 {
@@ -148,6 +163,7 @@ let legacyStore = TodoStore(persistenceURL: file)
 expect(legacyStore.todayItems[0].title == "Legacy today", "Legacy Today item should decode")
 expect(legacyStore.todayItems[0].isHighlighted == false, "Legacy Today item should default highlight to false")
 expect(legacyStore.todayItems[0].alarmAt == nil, "Legacy Today item should default reminder to nil")
+expect(legacyStore.todayItems[0].note == nil, "Legacy Today item should start without a note")
 expect(legacyStore.taskPoolItems[0].title == "Legacy pool", "Legacy Task Pool item should decode")
 
 print("TopToDo validation passed")

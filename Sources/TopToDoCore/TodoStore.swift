@@ -58,6 +58,28 @@ public final class TodoStore: ObservableObject {
         return (taskPoolItems.count - completed, completed)
     }
 
+    public func updateNote(id: TodoItem.ID, note: [TodoNoteRun]) {
+        let runs = note.filter { !$0.text.isEmpty }
+        let newNote = runs.isEmpty ? nil : runs
+
+        for list in [\TodoStore.todayItems, \TodoStore.taskPoolItems] {
+            guard let index = self[keyPath: list].firstIndex(where: { $0.id == id }) else {
+                continue
+            }
+            var item = self[keyPath: list][index]
+            guard !item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                item.note != newNote
+            else {
+                return
+            }
+            item.note = newNote
+            item.updatedAt = Date()
+            self[keyPath: list][index] = item
+            save()
+            return
+        }
+    }
+
     public func updateTodayTitle(id: TodoItem.ID, title rawTitle: String) {
         guard let index = todayItems.firstIndex(where: { $0.id == id }),
               todayItems[index].title != rawTitle

@@ -26,7 +26,8 @@ echo "Launching an isolated TopToDo instance..."
 TOPTODO_PERSISTENCE_URL="$DATA_FILE" "$APP_EXECUTABLE" >"$LOG_FILE" 2>&1 &
 APP_PID=$!
 
-osascript - "$APP_NAME" <<'APPLESCRIPT'
+osascript - "$APP_PID" <<'APPLESCRIPT'
+using terms from application "System Events"
 on elementWithIdentifier(rootElement, wantedIdentifier)
     try
         if (value of attribute "AXIdentifier" of rootElement as text) is wantedIdentifier then
@@ -65,21 +66,40 @@ on pressElement(targetElement)
 end pressElement
 
 on run argv
-    set appName to item 1 of argv
+    set appPID to (item 1 of argv) as integer
     set smokeTitle to "UI smoke task"
+    set smokeNote to "UI smoke note"
 
     tell application "System Events"
-        if not (exists process appName) then
-            error "TopToDo did not appear as an accessible process."
-        end if
+        set deadline to (current date) + 15
+        repeat until (exists (first process whose unix id is appPID))
+            if (current date) > deadline then error "TopToDo did not appear as an accessible process."
+            delay 0.2
+        end repeat
 
-        tell process appName
+        tell (first process whose unix id is appPID)
             set frontmost to true
+            repeat until (exists window 1)
+                if (current date) > deadline then error "TopToDo did not open a window."
+                delay 0.2
+            end repeat
             set mainWindow to window 1
             set taskInput to my waitForElement(mainWindow, "today.newTaskInput", 15)
             set addButton to my waitForElement(mainWindow, "today.addTask", 15)
             set value of attribute "AXValue" of taskInput to smokeTitle
             my pressElement(addButton)
+
+            set noteToggle to my waitForElement(mainWindow, "today.task.0.noteToggle", 10)
+            my pressElement(noteToggle)
+            set noteEditor to my waitForElement(mainWindow, "today.task.0.noteEditor", 10)
+            set value of attribute "AXFocused" of noteEditor to true
+            keystroke smokeNote
+            set deadline to (current date) + 5
+            repeat until (value of attribute "AXValue" of noteEditor as text) is smokeNote
+                if (current date) > deadline then error "The note editor did not receive the note."
+                delay 0.2
+            end repeat
+            my pressElement(noteToggle)
 
             set completeButton to my waitForElement(mainWindow, "today.task.0.complete", 10)
             my pressElement(completeButton)
@@ -89,6 +109,7 @@ on run argv
         end tell
     end tell
 end run
+end using terms from
 APPLESCRIPT
 
 sleep 1
@@ -102,9 +123,10 @@ if ! awk '
     /"taskPoolItems" : \[/ { inPool = 1 }
     inPool && /"title" : "UI smoke task"/ { foundTitle = 1 }
     inPool && /"isCompleted" : true/ { foundCompleted = 1 }
-    END { exit !(inPool && foundTitle && foundCompleted) }
+    inPool && /"text" : "UI smoke note"/ { foundNote = 1 }
+    END { exit !(inPool && foundTitle && foundCompleted && foundNote) }
 ' "$DATA_FILE"; then
-    echo "UI smoke check failed: expected completed task was not persisted in Task Pool." >&2
+    echo "UI smoke check failed: expected completed task and its note were not persisted in Task Pool." >&2
     exit 1
 fi
 

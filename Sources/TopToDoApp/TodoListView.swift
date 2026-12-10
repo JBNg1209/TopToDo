@@ -523,6 +523,7 @@ private struct TodayTaskRow: View {
     @EnvironmentObject private var store: TodoStore
     @State private var title: String = ""
     @State private var isEditing: Bool = false
+    @State private var isNoteExpanded = false
     let canMoveToTaskPool: Bool
     let onComplete: () -> Void
     let onMoveToTaskPool: () -> Void
@@ -536,39 +537,58 @@ private struct TodayTaskRow: View {
     let onEmptyCommitAttempt: () -> Void
 
     var body: some View {
-        HStack(spacing: metrics.compactSpacing) {
-            completionButton
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: metrics.compactSpacing) {
+                completionButton
 
-            EditableTaskTitle(
-                placeholder: strings.todayTaskPlaceholder(index: displayIndex + 1),
-                title: $title,
-                isCompleted: item.isCompleted,
-                highlight: item.highlight,
-                updatedAt: item.updatedAt,
-                metrics: metrics,
-                isEditing: $isEditing,
-                accessibilityIdentifier: "today.task.\(displayIndex).title",
-                onCommit: commitEdit
-            )
+                EditableTaskTitle(
+                    placeholder: strings.todayTaskPlaceholder(index: displayIndex + 1),
+                    title: $title,
+                    isCompleted: item.isCompleted,
+                    highlight: item.highlight,
+                    updatedAt: item.updatedAt,
+                    metrics: metrics,
+                    isEditing: $isEditing,
+                    accessibilityIdentifier: "today.task.\(displayIndex).title",
+                    onCommit: commitEdit
+                )
 
-            reminderStatus
+                reminderStatus
 
-            visibleActions
+                TaskNoteButton(
+                    hasNote: item.note != nil,
+                    isExpanded: $isNoteExpanded,
+                    strings: strings,
+                    identifier: "today.task.\(displayIndex).noteToggle"
+                )
 
-            TaskMoreMenu(
-                strings: strings,
-                accessibilityIdentifier: "today.task.\(displayIndex).more",
-                canMoveUp: displayIndex > 0,
-                canMoveDown: displayIndex < itemCount - 1,
-                hasAlarm: item.alarmAt != nil,
-                onMoveUp: onMoveUp,
-                onMoveDown: onMoveDown,
-                onEditReminder: onEditReminder,
-                onClearReminder: onClearReminder,
-                onDelete: onDelete
-            )
+                visibleActions
+
+                TaskMoreMenu(
+                    strings: strings,
+                    accessibilityIdentifier: "today.task.\(displayIndex).more",
+                    canMoveUp: displayIndex > 0,
+                    canMoveDown: displayIndex < itemCount - 1,
+                    hasAlarm: item.alarmAt != nil,
+                    onMoveUp: onMoveUp,
+                    onMoveDown: onMoveDown,
+                    onEditReminder: onEditReminder,
+                    onClearReminder: onClearReminder,
+                    onDelete: onDelete
+                )
+            }
+            .frame(height: metrics.rowHeight)
+
+            if isNoteExpanded {
+                TaskNoteEditor(
+                    note: item.note,
+                    strings: strings,
+                    metrics: metrics,
+                    identifier: "today.task.\(displayIndex).noteEditor",
+                    onChange: { store.updateNote(id: item.id, note: $0) }
+                )
+            }
         }
-        .frame(height: metrics.rowHeight)
         .accessibilityIdentifier("today.task.\(displayIndex)")
         .onAppear {
             title = item.title
@@ -666,6 +686,7 @@ private struct TaskPoolTaskRow: View {
     @EnvironmentObject private var store: TodoStore
     @State private var title: String = ""
     @State private var isEditing: Bool = false
+    @State private var isNoteExpanded = false
     let canMoveToToday: Bool
     let onComplete: () -> Void
     let onMoveToToday: () -> Void
@@ -679,39 +700,58 @@ private struct TaskPoolTaskRow: View {
     let onEmptyCommitAttempt: () -> Void
 
     var body: some View {
-        HStack(spacing: metrics.compactSpacing) {
-            completionButton
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: metrics.compactSpacing) {
+                completionButton
 
-            EditableTaskTitle(
-                placeholder: strings.taskPlaceholder,
-                title: $title,
-                isCompleted: item.isCompleted,
-                highlight: item.highlight,
-                updatedAt: item.updatedAt,
-                metrics: metrics,
-                isEditing: $isEditing,
-                accessibilityIdentifier: "pool.task.\(displayIndex).title",
-                onCommit: commitEdit
-            )
+                EditableTaskTitle(
+                    placeholder: strings.taskPlaceholder,
+                    title: $title,
+                    isCompleted: item.isCompleted,
+                    highlight: item.highlight,
+                    updatedAt: item.updatedAt,
+                    metrics: metrics,
+                    isEditing: $isEditing,
+                    accessibilityIdentifier: "pool.task.\(displayIndex).title",
+                    onCommit: commitEdit
+                )
 
-            reminderStatus
+                reminderStatus
 
-            visibleActions
+                TaskNoteButton(
+                    hasNote: item.note != nil,
+                    isExpanded: $isNoteExpanded,
+                    strings: strings,
+                    identifier: "pool.task.\(displayIndex).noteToggle"
+                )
 
-            TaskMoreMenu(
-                strings: strings,
-                accessibilityIdentifier: "pool.task.\(displayIndex).more",
-                canMoveUp: displayIndex > 0,
-                canMoveDown: displayIndex < itemCount - 1,
-                hasAlarm: item.alarmAt != nil,
-                onMoveUp: onMoveUp,
-                onMoveDown: onMoveDown,
-                onEditReminder: onEditReminder,
-                onClearReminder: onClearReminder,
-                onDelete: onDelete
-            )
+                visibleActions
+
+                TaskMoreMenu(
+                    strings: strings,
+                    accessibilityIdentifier: "pool.task.\(displayIndex).more",
+                    canMoveUp: displayIndex > 0,
+                    canMoveDown: displayIndex < itemCount - 1,
+                    hasAlarm: item.alarmAt != nil,
+                    onMoveUp: onMoveUp,
+                    onMoveDown: onMoveDown,
+                    onEditReminder: onEditReminder,
+                    onClearReminder: onClearReminder,
+                    onDelete: onDelete
+                )
+            }
+            .frame(height: metrics.rowHeight)
+
+            if isNoteExpanded {
+                TaskNoteEditor(
+                    note: item.note,
+                    strings: strings,
+                    metrics: metrics,
+                    identifier: "pool.task.\(displayIndex).noteEditor",
+                    onChange: { store.updateNote(id: item.id, note: $0) }
+                )
+            }
         }
-        .frame(height: metrics.rowHeight)
         .accessibilityIdentifier("pool.task.\(displayIndex)")
         .onAppear {
             title = item.title
