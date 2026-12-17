@@ -6,16 +6,16 @@ The app is built around the "less is more" philosophy: a persistent 5-slot Today
 
 ## Download
 
-Pre-built DMG is available on the [Releases page](../../releases).
+The [v1.4.0 release](https://github.com/JBNg1209/TopToDo/releases/tag/v1.4.0) runs on Apple silicon Macs with macOS 14 or later.
 
 | File | Size | SHA256 |
 | --- | --- | --- |
-| [TopToDo-1.3.2.dmg](../../releases/download/v1.3.2/TopToDo-1.3.2.dmg) | 747 KB | `caf6dbd16aa57bf9aa312977191981bb647ea04e319eaa23c02d33b143a94197` |
+| [TopToDo-1.4.0.dmg](https://github.com/JBNg1209/TopToDo/releases/download/v1.4.0/TopToDo-1.4.0.dmg) | 1,096,578 bytes | `dcfdeffd0b18bbbbb4ba0d76bb3af5a1c55c21ea2e54b025e0b24d9000cec2b7` |
 
 Verify the download:
 
 ```sh
-shasum -a 256 TopToDo-1.3.2.dmg
+shasum -a 256 TopToDo-1.4.0.dmg
 ```
 
 After mounting the DMG, drag `TopToDo.app` into the Applications folder. The build is currently signed with an ad-hoc signature, so on first launch macOS will ask you to confirm in **System Settings → Privacy & Security**.
@@ -61,7 +61,8 @@ make check
 
 - **Today Top5** — a persistent 5-slot list. Tasks you add stay until you complete, move, or delete them; no midnight auto-reset.
 - **Task Pool** — up to 30 long-term tasks. One click moves a task between Top5 and the Pool.
-- **Inline editing** — click any task to edit; commit on focus loss or Return.
+- **Task notes** — click the speech bubble to edit an autosaved note. Right-click for formatting and global line spacing.
+- **Inline editing** — click a title to edit. Press Return or click outside to save, or press Escape to cancel.
 - **Empty-title guard** — saving a blank title is rejected with an alert, so the only way to remove a task is the trash button.
 - **Trilingual UI** — English / 简体中文 / 繁體中文.
 - **Adjustable font size** — Small / Medium / Large / Extra Large, applies to the whole app except the screen title.
