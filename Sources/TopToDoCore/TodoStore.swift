@@ -58,25 +58,42 @@ public final class TodoStore: ObservableObject {
         return (taskPoolItems.count - completed, completed)
     }
 
+    public func updateNote(id: TodoItem.ID, note: [TodoNoteRun]) {
+        let runs = note.filter { !$0.text.isEmpty }
+        let newNote = runs.isEmpty ? nil : runs
+
+        for list in [\TodoStore.todayItems, \TodoStore.taskPoolItems] {
+            guard let index = self[keyPath: list].firstIndex(where: { $0.id == id }) else {
+                continue
+            }
+            var item = self[keyPath: list][index]
+            guard !item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                item.note != newNote
+            else {
+                return
+            }
+            item.note = newNote
+            item.updatedAt = Date()
+            self[keyPath: list][index] = item
+            save()
+            return
+        }
+    }
+
     public func updateTodayTitle(id: TodoItem.ID, title rawTitle: String) {
         guard let index = todayItems.firstIndex(where: { $0.id == id }),
-              todayItems[index].title != rawTitle
+            !rawTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            todayItems[index].title != rawTitle
         else {
             return
         }
 
         let now = Date()
-        if todayItems[index].title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-           !rawTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        {
+        if todayItems[index].title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             todayItems[index].createdAt = now
         }
         todayItems[index].title = rawTitle
         todayItems[index].updatedAt = now
-        if rawTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            todayItems[index].isCompleted = false
-            todayItems[index].alarmAt = nil
-        }
         save()
     }
 
@@ -220,17 +237,14 @@ public final class TodoStore: ObservableObject {
 
     public func updateTaskPoolTitle(id: TodoItem.ID, title rawTitle: String) {
         guard let index = taskPoolItems.firstIndex(where: { $0.id == id }),
-              taskPoolItems[index].title != rawTitle
+            !rawTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            taskPoolItems[index].title != rawTitle
         else {
             return
         }
 
         taskPoolItems[index].title = rawTitle
         taskPoolItems[index].updatedAt = Date()
-        if rawTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            taskPoolItems[index].isCompleted = false
-            taskPoolItems[index].alarmAt = nil
-        }
         save()
     }
 

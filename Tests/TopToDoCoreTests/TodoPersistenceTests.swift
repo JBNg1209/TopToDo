@@ -3,6 +3,42 @@ import XCTest
 @testable import TopToDoCore
 
 final class TodoPersistenceTests: XCTestCase {
+    func testFormattedNoteMovesReloadsAndClears() throws {
+        let file = try makePersistenceURL()
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        let oldDate = Date(timeIntervalSince1970: 100)
+        let item = TodoItem(title: "  Review  ", createdAt: oldDate)
+        let store = TodoStore(todayItems: [item], persistenceURL: file)
+        let text = "设计稿 📝"
+        let plainNote = [TodoNoteRun(text: text), TodoNoteRun(text: "\nFollow up")]
+        let formattedNote = [
+            TodoNoteRun(text: text, style: TodoNoteStyle(color: .red, bold: true, italic: true, strikethrough: true)),
+            TodoNoteRun(text: "\nFollow up", style: TodoNoteStyle(color: .blue)),
+        ]
+        store.updateNote(id: item.id, note: plainNote)
+        XCTAssertGreaterThan(store.todayItems[0].updatedAt, oldDate)
+        let plainTimestamp = store.todayItems[0].updatedAt
+        store.updateNote(id: item.id, note: plainNote)
+        XCTAssertEqual(store.todayItems[0].updatedAt, plainTimestamp)
+        store.updateNote(id: item.id, note: formattedNote)
+        XCTAssertGreaterThan(store.todayItems[0].updatedAt, plainTimestamp)
+        store.toggleTodayItemCompletion(id: item.id)
+        let moved = try XCTUnwrap(store.moveTodayItemToTaskPool(id: item.id))
+        XCTAssertEqual(moved.id, item.id)
+        XCTAssertEqual(moved.title, "Review")
+        XCTAssertEqual(moved.note, formattedNote)
+        XCTAssertTrue(moved.isCompleted)
+        XCTAssertNil(store.todayItems[0].note)
+
+        let reloaded = TodoStore(persistenceURL: file)
+        XCTAssertEqual(reloaded.taskPoolItems.first?.note, formattedNote)
+        XCTAssertEqual(reloaded.moveTaskPoolItemToToday(id: item.id)?.note, formattedNote)
+        reloaded.updateNote(id: item.id, note: [])
+        XCTAssertNil(reloaded.todayItems[0].note)
+        XCTAssertNil(TodoStore(persistenceURL: file).todayItems[0].note)
+        XCTAssertFalse(try String(contentsOf: file, encoding: .utf8).contains("\"note\""))
+    }
+
     func testSavedStatePersistsMetadataAndDoesNotWriteDateResetMetadata() throws {
         let file = try makePersistenceURL()
         defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
@@ -55,7 +91,9 @@ final class TodoPersistenceTests: XCTestCase {
         XCTAssertFalse(store.todayItems[0].isHighlighted)
         XCTAssertEqual(store.todayItems[0].updatedAt, store.todayItems[0].createdAt)
         XCTAssertNil(store.todayItems[0].alarmAt)
+        XCTAssertNil(store.todayItems[0].note)
         XCTAssertEqual(store.taskPoolItems[0].title, "Legacy pool")
+        XCTAssertNil(store.taskPoolItems[0].note)
     }
 
     func testLegacyBooleanHighlightMapsToRed() throws {

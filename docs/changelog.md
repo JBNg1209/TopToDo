@@ -2,6 +2,16 @@
 
 All notable user-facing or maintenance-relevant changes are recorded here.
 
+## 1.4.0 (build 6)
+
+- Clear a new-task draft and keep typing in either list.
+- Choose global note line spacing from any note's context menu. Clearing a note preserves the selected spacing across both lists.
+- Click outside a text field to finish editing. Escape cancels title edits, preserves new-task drafts, clears search, or leaves notes expanded. Focused notes show an accent border.
+- Return supports consecutive task entry. Blank title edits preserve the original task and its details.
+
+- Added expandable, automatically saved task notes in Today Top5 and Task Pool, with text colors, bold, italic, and strikethrough.
+- Task timestamps now reflect note text and formatting edits.
+
 ## 1.3.2
 
 - Added current-tab task search with live title matching, clear search, and no-results feedback.

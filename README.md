@@ -42,8 +42,8 @@ open dist/TopToDo.app
 ```sh
 BUILD_CONFIGURATION=release \
 BUNDLE_IDENTIFIER=com.example.TopToDo \
-MARKETING_VERSION=1.3.2 \
-BUNDLE_VERSION=5 \
+MARKETING_VERSION=1.4.0 \
+BUNDLE_VERSION=6 \
 CODE_SIGN_IDENTITY="Developer ID Application: Example Team (TEAMID)" \
 make app
 ```
