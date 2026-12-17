@@ -82,23 +82,18 @@ public final class TodoStore: ObservableObject {
 
     public func updateTodayTitle(id: TodoItem.ID, title rawTitle: String) {
         guard let index = todayItems.firstIndex(where: { $0.id == id }),
-              todayItems[index].title != rawTitle
+            !rawTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            todayItems[index].title != rawTitle
         else {
             return
         }
 
         let now = Date()
-        if todayItems[index].title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-           !rawTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        {
+        if todayItems[index].title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             todayItems[index].createdAt = now
         }
         todayItems[index].title = rawTitle
         todayItems[index].updatedAt = now
-        if rawTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            todayItems[index].isCompleted = false
-            todayItems[index].alarmAt = nil
-        }
         save()
     }
 
@@ -242,17 +237,14 @@ public final class TodoStore: ObservableObject {
 
     public func updateTaskPoolTitle(id: TodoItem.ID, title rawTitle: String) {
         guard let index = taskPoolItems.firstIndex(where: { $0.id == id }),
-              taskPoolItems[index].title != rawTitle
+            !rawTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            taskPoolItems[index].title != rawTitle
         else {
             return
         }
 
         taskPoolItems[index].title = rawTitle
         taskPoolItems[index].updatedAt = Date()
-        if rawTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            taskPoolItems[index].isCompleted = false
-            taskPoolItems[index].alarmAt = nil
-        }
         save()
     }
 

@@ -3,6 +3,33 @@ import XCTest
 @testable import TopToDoCore
 
 final class TodoStoreTests: XCTestCase {
+    func testGlobalSpacingOptions() {
+        XCTAssertEqual(NoteLineSpacing.allCases.map(\.rawValue), ["1", "1.2", "1.5"])
+    }
+
+    func testClearingOneNotePreservesOtherTasks() {
+        let item = TodoItem(title: "Today", note: [TodoNoteRun(text: "Details")])
+        let other = TodoItem(title: "Pool", note: [TodoNoteRun(text: "Keep")])
+        let store = TodoStore(todayItems: [item], taskPoolItems: [other], persistenceURL: nil)
+        store.updateNote(id: item.id, note: [])
+        XCTAssertNil(store.todayItems[0].note)
+        XCTAssertEqual(store.taskPoolItems, [other])
+    }
+
+    func testBlankTitleEditsPreserveTaskAndMetadataInBothLists() throws {
+        let item = TodoItem(title: "Keep", highlight: .blue, alarmAt: Date(), note: [TodoNoteRun(text: "Details")])
+        let store = TodoStore(todayItems: [item], persistenceURL: nil)
+        store.updateTodayTitle(id: item.id, title: " \n\t")
+        XCTAssertEqual(store.todayItems.first, item)
+        let moved = try XCTUnwrap(store.moveTodayItemToTaskPool(id: item.id))
+        store.updateTaskPoolTitle(id: item.id, title: "")
+        XCTAssertEqual(store.taskPoolItems.first, moved)
+        store.toggleTaskPoolItemCompletion(id: item.id)
+        let completed = store.taskPoolItems[0]
+        store.updateTaskPoolTitle(id: item.id, title: " ")
+        XCTAssertEqual(store.taskPoolItems.first, completed)
+    }
+
     func testTodayStartsWithFiveEmptySlots() {
         let store = TodoStore(persistenceURL: nil)
 

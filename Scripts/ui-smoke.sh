@@ -23,7 +23,7 @@ if [[ ! -x "$APP_EXECUTABLE" ]]; then
 fi
 
 echo "Launching an isolated TopToDo instance..."
-TOPTODO_PERSISTENCE_URL="$DATA_FILE" "$APP_EXECUTABLE" >"$LOG_FILE" 2>&1 &
+TOPTODO_PERSISTENCE_URL="$DATA_FILE" "$APP_EXECUTABLE" -ApplePersistenceIgnoreState YES >"$LOG_FILE" 2>&1 &
 APP_PID=$!
 
 osascript - "$APP_PID" <<'APPLESCRIPT'
@@ -85,20 +85,43 @@ on run argv
             end repeat
             set mainWindow to window 1
             set taskInput to my waitForElement(mainWindow, "today.newTaskInput", 15)
-            set addButton to my waitForElement(mainWindow, "today.addTask", 15)
+            set value of attribute "AXFocused" of taskInput to true
+            delay 0.2
+            if not frontmost or not (value of attribute "AXFocused" of taskInput) then error "Cannot focus task input."
+            keystroke "123"
+            set clearDraft to my waitForElement(mainWindow, "today.clearDraft", 5)
+            my pressElement(clearDraft)
+            delay 0.2
+            if not (value of attribute "AXFocused" of taskInput) then error "Clearing lost input focus."
+            if (value of attribute "AXValue" of taskInput as text) is not "" then error "Draft was not cleared."
             set value of attribute "AXValue" of taskInput to smokeTitle
+            set addButton to my waitForElement(mainWindow, "today.addTask", 15)
+            set deadline to (current date) + 5
+            repeat until (enabled of addButton)
+                if (current date) > deadline then error "Task input did not enable Add."
+                delay 0.2
+            end repeat
             my pressElement(addButton)
 
             set noteToggle to my waitForElement(mainWindow, "today.task.0.noteToggle", 10)
+            if (value of attribute "AXFocused" of taskInput) is true then error "Add button left the input focused."
+            set taskTitle to my waitForElement(mainWindow, "today.task.0.title", 10)
+            if (role of taskTitle) is "AXTextField" then error "New task unexpectedly entered title editing."
             my pressElement(noteToggle)
             set noteEditor to my waitForElement(mainWindow, "today.task.0.noteEditor", 10)
             set value of attribute "AXFocused" of noteEditor to true
+            delay 0.2
+            if not frontmost or not (value of attribute "AXFocused" of noteEditor) then error "Cannot focus note."
             keystroke smokeNote
             set deadline to (current date) + 5
             repeat until (value of attribute "AXValue" of noteEditor as text) is smokeNote
                 if (current date) > deadline then error "The note editor did not receive the note."
                 delay 0.2
             end repeat
+            key code 53
+            delay 0.2
+            set noteEditor to my waitForElement(mainWindow, "today.task.0.noteEditor", 5)
+            if (value of attribute "AXFocused" of noteEditor) is true then error "Escape left the note focused."
             my pressElement(noteToggle)
 
             set completeButton to my waitForElement(mainWindow, "today.task.0.complete", 10)

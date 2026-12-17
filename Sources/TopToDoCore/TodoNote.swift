@@ -1,3 +1,9 @@
+public enum NoteLineSpacing: String, CaseIterable, Sendable {
+    case single = "1"
+    case relaxed = "1.2"
+    case oneAndHalf = "1.5"
+}
+
 public enum TodoNoteColor: String, Codable, Sendable {
     case standard, red, blue, gray
 }

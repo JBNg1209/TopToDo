@@ -47,11 +47,13 @@ struct TodoListView: View {
     @State private var showTodayLimitAlert = false
     @State private var showTaskPoolLimitAlert = false
     @State private var showEmptyTitleAlert = false
-    @State private var editingTodayId: UUID?
-    @State private var editingTaskPoolId: UUID?
     @State private var reminderEditor: ReminderEditorState?
     @State private var searchText = ""
-    @FocusState private var isSearchFieldFocused: Bool
+    @FocusState private var focusedField: InputField?
+
+    private enum InputField {
+        case search, newToday, newPool
+    }
 
     private var language: AppLanguage {
         AppLanguage(rawValue: selectedLanguageCode) ?? .english
@@ -239,8 +241,10 @@ struct TodoListView: View {
 
             TextField(strings.searchTasksPlaceholder, text: $searchText)
                 .textFieldStyle(.plain)
-                .focused($isSearchFieldFocused)
+                .focused($focusedField, equals: .search)
+                .onSubmit { focusedField = nil }
                 .onExitCommand {
+                    focusedField = nil
                     searchText = ""
                 }
                 .accessibilityLabel(strings.searchTasksPlaceholder)
@@ -249,7 +253,7 @@ struct TodoListView: View {
             if !searchText.isEmpty {
                 Button {
                     searchText = ""
-                    isSearchFieldFocused = true
+                    focusedField = .search
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(.secondary)
@@ -287,23 +291,70 @@ struct TodoListView: View {
         }
     }
 
+    private func newTaskBar(
+        placeholder: String, draft: Binding<String>, field: InputField, prefix: String, add: @escaping () -> Void
+    ) -> some View {
+        let focused = focusedField == field
+        return HStack(spacing: metrics.compactSpacing) {
+            HStack(spacing: metrics.tinySpacing) {
+                TextField(placeholder, text: draft)
+                    .textFieldStyle(.plain)
+                    .focused($focusedField, equals: field)
+                    .onExitCommand { focusedField = nil }
+                    .onSubmit {
+                        add()
+                        focusedField = field
+                    }
+                    .accessibilityLabel(placeholder)
+                    .accessibilityIdentifier("\(prefix).newTaskInput")
+
+                if focused && !draft.wrappedValue.isEmpty {
+                    Button {
+                        draft.wrappedValue = ""
+                        focusedField = field
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .focusable(false)
+                    .help(strings.clearDraft)
+                    .accessibilityLabel(strings.clearDraft)
+                    .accessibilityIdentifier("\(prefix).clearDraft")
+                }
+            }
+            .padding(.horizontal, metrics.compactSpacing)
+            .frame(height: metrics.minEditHeight)
+            .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
+            .overlay {
+                RoundedRectangle(cornerRadius: 6)
+                    .strokeBorder(focused ? Color.accentColor : Color.secondary.opacity(0.25), lineWidth: focused ? 2 : 1)
+                    .allowsHitTesting(false)
+            }
+            .background(EditingFocus(draftFocused: focused).allowsHitTesting(false))
+
+            Button {
+                focusedField = nil
+                add()
+            } label: {
+                Label(strings.newButton, systemImage: "plus")
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(draft.wrappedValue.todoTrimmed.isEmpty)
+            .accessibilityIdentifier("\(prefix).addTask")
+        }
+        .font(.system(size: metrics.bodySize))
+    }
+
     private var todayView: some View {
         VStack(alignment: .leading, spacing: metrics.comfortableSpacing) {
-            HStack(spacing: metrics.compactSpacing) {
-                TextField(strings.newTodayTaskPlaceholder, text: $newTodayTitle)
-                    .textFieldStyle(.roundedBorder)
-                    .font(.system(size: metrics.bodySize))
-                    .onSubmit(addTodayTask)
-                    .accessibilityIdentifier("today.newTaskInput")
-
-                Button(action: addTodayTask) {
-                    Label(strings.newButton, systemImage: "plus")
-                        .font(.system(size: metrics.bodySize))
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(newTodayTitle.todoTrimmed.isEmpty)
-                .accessibilityIdentifier("today.addTask")
-            }
+            newTaskBar(
+                placeholder: strings.newTodayTaskPlaceholder,
+                draft: $newTodayTitle,
+                field: .newToday,
+                prefix: "today",
+                add: addTodayTask
+            )
 
             if visibleTodayItems.isEmpty {
                 ContentUnavailableView(strings.noTodayTasksTitle, systemImage: "tray", description: Text(strings.noTodayTasksDescription))
@@ -325,7 +376,6 @@ struct TodoListView: View {
                                 item: item,
                                 strings: strings,
                                 metrics: metrics,
-                                editingId: $editingTodayId,
                                 canMoveToTaskPool: store.taskPoolItems.count < TodoStore.taskPoolLimit,
                                 onComplete: {
                                     store.toggleTodayItemCompletion(id: item.id)
@@ -374,21 +424,13 @@ struct TodoListView: View {
 
     private var taskPoolView: some View {
         VStack(alignment: .leading, spacing: metrics.comfortableSpacing) {
-            HStack(spacing: metrics.compactSpacing) {
-                TextField(strings.newTaskPoolTaskPlaceholder, text: $newTaskPoolTitle)
-                    .textFieldStyle(.roundedBorder)
-                    .font(.system(size: metrics.bodySize))
-                    .onSubmit(addTaskPoolTask)
-                    .accessibilityIdentifier("pool.newTaskInput")
-
-                Button(action: addTaskPoolTask) {
-                    Label(strings.newButton, systemImage: "plus")
-                        .font(.system(size: metrics.bodySize))
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(newTaskPoolTitle.todoTrimmed.isEmpty)
-                .accessibilityIdentifier("pool.addTask")
-            }
+            newTaskBar(
+                placeholder: strings.newTaskPoolTaskPlaceholder,
+                draft: $newTaskPoolTitle,
+                field: .newPool,
+                prefix: "pool",
+                add: addTaskPoolTask
+            )
 
             if store.taskPoolItems.isEmpty {
                 ContentUnavailableView(strings.noTaskPoolTasksTitle, systemImage: "tray", description: Text(strings.noTaskPoolTasksDescription))
@@ -410,7 +452,6 @@ struct TodoListView: View {
                                 item: item,
                                 strings: strings,
                                 metrics: metrics,
-                                editingId: $editingTaskPoolId,
                                 canMoveToToday: store.todayItems.contains(where: { $0.title.todoTrimmed.isEmpty }),
                                 onComplete: {
                                     store.toggleTaskPoolItemCompletion(id: item.id)
@@ -476,12 +517,11 @@ struct TodoListView: View {
             return
         }
 
-        guard let newItem = store.addTaskPoolItem(title: newTaskPoolTitle) else {
+        guard store.addTaskPoolItem(title: newTaskPoolTitle) != nil else {
             return
         }
 
         newTaskPoolTitle = ""
-        editingTaskPoolId = newItem.id
     }
 
     private func addTodayTask() {
@@ -500,7 +540,6 @@ struct TodoListView: View {
 
         store.updateTodayTitle(id: emptyItem.id, title: newTodayTitle)
         newTodayTitle = ""
-        editingTodayId = emptyItem.id
     }
 
     private func applyReminder(_ alarmAt: Date, for editor: ReminderEditorState) {
@@ -519,10 +558,7 @@ private struct TodayTaskRow: View {
     let item: TodoItem
     let strings: AppStrings
     let metrics: AppMetrics
-    @Binding var editingId: UUID?
     @EnvironmentObject private var store: TodoStore
-    @State private var title: String = ""
-    @State private var isEditing: Bool = false
     @State private var isNoteExpanded = false
     let canMoveToTaskPool: Bool
     let onComplete: () -> Void
@@ -543,14 +579,14 @@ private struct TodayTaskRow: View {
 
                 EditableTaskTitle(
                     placeholder: strings.todayTaskPlaceholder(index: displayIndex + 1),
-                    title: $title,
+                    title: item.title,
                     isCompleted: item.isCompleted,
                     highlight: item.highlight,
                     updatedAt: item.updatedAt,
                     metrics: metrics,
-                    isEditing: $isEditing,
                     accessibilityIdentifier: "today.task.\(displayIndex).title",
-                    onCommit: commitEdit
+                    onCommit: { store.updateTodayTitle(id: item.id, title: $0) },
+                    onEmptyCommitAttempt: onEmptyCommitAttempt
                 )
 
                 reminderStatus
@@ -590,28 +626,6 @@ private struct TodayTaskRow: View {
             }
         }
         .accessibilityIdentifier("today.task.\(displayIndex)")
-        .onAppear {
-            title = item.title
-            if editingId == item.id {
-                isEditing = true
-            }
-        }
-        .onChange(of: item.title) { _, newValue in
-            title = newValue
-        }
-        .onChange(of: isEditing) { _, newValue in
-            if !newValue {
-                if title.todoTrimmed.isEmpty {
-                    isEditing = true
-                    onEmptyCommitAttempt()
-                    return
-                }
-                if editingId == item.id {
-                    editingId = nil
-                }
-                commitEdit()
-            }
-        }
     }
 
     private var completionButton: some View {
@@ -668,12 +682,6 @@ private struct TodayTaskRow: View {
                 .help("\(strings.reminderSetHelp) · \(alarmAt.formatted(date: .abbreviated, time: .shortened))")
         }
     }
-
-    private func commitEdit() {
-        if title != item.title {
-            store.updateTodayTitle(id: item.id, title: title)
-        }
-    }
 }
 
 private struct TaskPoolTaskRow: View {
@@ -682,10 +690,7 @@ private struct TaskPoolTaskRow: View {
     let item: TodoItem
     let strings: AppStrings
     let metrics: AppMetrics
-    @Binding var editingId: UUID?
     @EnvironmentObject private var store: TodoStore
-    @State private var title: String = ""
-    @State private var isEditing: Bool = false
     @State private var isNoteExpanded = false
     let canMoveToToday: Bool
     let onComplete: () -> Void
@@ -706,14 +711,14 @@ private struct TaskPoolTaskRow: View {
 
                 EditableTaskTitle(
                     placeholder: strings.taskPlaceholder,
-                    title: $title,
+                    title: item.title,
                     isCompleted: item.isCompleted,
                     highlight: item.highlight,
                     updatedAt: item.updatedAt,
                     metrics: metrics,
-                    isEditing: $isEditing,
                     accessibilityIdentifier: "pool.task.\(displayIndex).title",
-                    onCommit: commitEdit
+                    onCommit: { store.updateTaskPoolTitle(id: item.id, title: $0) },
+                    onEmptyCommitAttempt: onEmptyCommitAttempt
                 )
 
                 reminderStatus
@@ -753,28 +758,6 @@ private struct TaskPoolTaskRow: View {
             }
         }
         .accessibilityIdentifier("pool.task.\(displayIndex)")
-        .onAppear {
-            title = item.title
-            if editingId == item.id {
-                isEditing = true
-            }
-        }
-        .onChange(of: item.title) { _, newValue in
-            title = newValue
-        }
-        .onChange(of: isEditing) { _, newValue in
-            if !newValue {
-                if title.todoTrimmed.isEmpty {
-                    isEditing = true
-                    onEmptyCommitAttempt()
-                    return
-                }
-                if editingId == item.id {
-                    editingId = nil
-                }
-                commitEdit()
-            }
-        }
     }
 
     private var completionButton: some View {
@@ -831,24 +814,20 @@ private struct TaskPoolTaskRow: View {
                 .help("\(strings.reminderSetHelp) · \(alarmAt.formatted(date: .abbreviated, time: .shortened))")
         }
     }
-
-    private func commitEdit() {
-        if title != item.title {
-            store.updateTaskPoolTitle(id: item.id, title: title)
-        }
-    }
 }
 
 private struct EditableTaskTitle: View {
     let placeholder: String
-    @Binding var title: String
+    let title: String
     let isCompleted: Bool
     let highlight: TodoHighlight
     let updatedAt: Date
     let metrics: AppMetrics
-    @Binding var isEditing: Bool
+    @State private var isEditing = false
+    @State private var draft = ""
     let accessibilityIdentifier: String
-    let onCommit: () -> Void
+    let onCommit: (String) -> Void
+    let onEmptyCommitAttempt: () -> Void
 
     @FocusState private var internalFocus: Bool
 
@@ -868,21 +847,20 @@ private struct EditableTaskTitle: View {
         VStack(alignment: .leading, spacing: 2) {
             Group {
                 if isEditing {
-                    TextField(placeholder, text: $title)
+                    TextField(placeholder, text: $draft)
                         .focused($internalFocus)
                         .textFieldStyle(.plain)
                         .onSubmit { finishEditing() }
-                        .task {
-                            try? await Task.sleep(for: .milliseconds(20))
-                            if isEditing, !internalFocus {
-                                internalFocus = true
-                            }
-                        }
+                        .onExitCommand { isEditing = false }
+                        .onAppear { internalFocus = true }
                 } else {
                     Text(title.isEmpty ? placeholder : title)
                         .lineLimit(1)
                         .contentShape(Rectangle())
-                        .onTapGesture { isEditing = true }
+                        .onTapGesture {
+                            draft = title
+                            isEditing = true
+                        }
                 }
             }
             .font(.system(size: metrics.bodySize))
@@ -898,19 +876,19 @@ private struct EditableTaskTitle: View {
         }
         .frame(maxWidth: .infinity, minHeight: metrics.minEditHeight, alignment: .leading)
         .layoutPriority(1)
-        .onChange(of: isEditing) { _, newValue in
-            internalFocus = newValue
-        }
-        .onChange(of: internalFocus) { _, newValue in
-            if !newValue, isEditing {
-                isEditing = false
-            }
+        .onChange(of: internalFocus) { _, focused in
+            if !focused { finishEditing() }
         }
     }
 
     private func finishEditing() {
-        onCommit()
+        guard isEditing else { return }
         isEditing = false
+        if draft.todoTrimmed.isEmpty {
+            onEmptyCommitAttempt()
+        } else if draft != title {
+            onCommit(draft)
+        }
     }
 }
 

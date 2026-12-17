@@ -18,6 +18,7 @@ func expectDate(_ actual: Date?, isCloseTo expected: Date, _ message: String) {
 }
 
 let store = TodoStore(persistenceURL: nil)
+expect(NoteLineSpacing.allCases.map(\.rawValue) == ["1", "1.2", "1.5"], "Offer the three global note spacings")
 
 expect(store.todayItems.count == TodoStore.baseTodayLimit, "Today should start with 5 slots")
 expect(store.todayItems.allSatisfy(\.title.isEmpty), "Today slots should start blank")
@@ -30,6 +31,9 @@ store.updateTodayTitle(id: firstTodayID, title: "  Buy milk  ")
 expect(store.todayItems[0].title == "  Buy milk  ", "Today editing should preserve active input")
 
 store.setTodayAlarm(id: firstTodayID, alarmAt: Date().addingTimeInterval(3600))
+let beforeBlankEdit = store.todayItems[0]
+store.updateTodayTitle(id: firstTodayID, title: " \n")
+expect(store.todayItems[0] == beforeBlankEdit, "A blank edit should preserve the Today task and reminder")
 store.completeTodayItem(id: firstTodayID)
 expect(store.todayItems[0].isCompleted, "Today task should complete")
 expect(store.todayItems[0].alarmAt == nil, "Completing a Today task should clear its reminder")
@@ -114,6 +118,9 @@ let formattedNote = [
 ]
 let noteTimestampBeforeEdit = persistentStore.taskPoolItems[0].updatedAt
 persistentStore.updateNote(id: longTermID, note: formattedNote)
+let poolBeforeBlankEdit = persistentStore.taskPoolItems[0]
+persistentStore.updateTaskPoolTitle(id: longTermID, title: "")
+expect(persistentStore.taskPoolItems[0] == poolBeforeBlankEdit, "An empty edit should preserve the pool task and note")
 let noteTimestamp = persistentStore.taskPoolItems[0].updatedAt
 expect(noteTimestamp > noteTimestampBeforeEdit, "A note edit should update the task timestamp")
 persistentStore.updateNote(id: longTermID, note: formattedNote)

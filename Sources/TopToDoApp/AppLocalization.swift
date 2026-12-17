@@ -675,6 +675,8 @@ struct AppStrings {
 }
 
 extension AppStrings {
+    var clearDraft: String { noteText("Clear task draft", "清空新增任务", "清空新增任務") }
+    var noteSpacing: String { noteText("Line Spacing", "行距", "行距") }
     var taskNote: String { noteText("Task Note", "备注", "備註") }
     var addNote: String { noteText("Add a note…", "添加备注…", "新增備註…") }
     var showNote: String { noteText("Show Task Note", "展开备注", "展開備註") }

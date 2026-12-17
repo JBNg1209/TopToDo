@@ -25,6 +25,8 @@ struct TaskNoteButton: View {
 }
 
 struct TaskNoteEditor: View {
+    @AppStorage("noteLineSpacing") private var spacing = NoteLineSpacing.single
+    @State private var isFocused = false
     let note: [TodoNoteRun]?
     let strings: AppStrings
     let metrics: AppMetrics
@@ -43,12 +45,14 @@ struct TaskNoteEditor: View {
                 strings: strings,
                 fontSize: metrics.bodySize,
                 identifier: identifier,
+                isFocused: $isFocused,
+                spacing: $spacing,
                 onChange: onChange
             )
             .frame(height: metrics.rowHeight * 2)
             .overlay {
                 RoundedRectangle(cornerRadius: 5)
-                    .strokeBorder(Color.secondary.opacity(0.25))
+                    .strokeBorder(isFocused ? Color.accentColor : Color.secondary.opacity(0.25), lineWidth: isFocused ? 2 : 1)
                     .allowsHitTesting(false)
             }
         }
@@ -62,6 +66,8 @@ private struct NativeTaskNoteEditor: NSViewRepresentable {
     let strings: AppStrings
     let fontSize: CGFloat
     let identifier: String
+    @Binding var isFocused: Bool
+    @Binding var spacing: NoteLineSpacing
     let onChange: ([TodoNoteRun]) -> Void
 
     func makeNSView(context: Context) -> NSScrollView {
@@ -69,6 +75,7 @@ private struct NativeTaskNoteEditor: NSViewRepresentable {
         scrollView.hasVerticalScroller = true
         scrollView.drawsBackground = false
         let editor = NoteTextView()
+        editor.focusChanged = { isFocused = $0 }
         editor.delegate = context.coordinator
         editor.isRichText = true
         editor.importsGraphics = false
@@ -92,7 +99,8 @@ private struct NativeTaskNoteEditor: NSViewRepresentable {
         editor.strings = strings
         editor.setAccessibilityLabel(strings.taskNote)
         context.coordinator.onChange = onChange
-        editor.update(note: note ?? [], fontSize: fontSize)
+        editor.onSpacingChange = { spacing = $0 }
+        editor.update(note: note ?? [], fontSize: fontSize, spacing: spacing)
     }
 
     func makeCoordinator() -> Coordinator {
@@ -118,6 +126,28 @@ private struct NativeTaskNoteEditor: NSViewRepresentable {
 }
 
 private final class NoteTextView: NSTextView {
+    var focusChanged: ((Bool) -> Void)?
+
+    override func becomeFirstResponder() -> Bool {
+        guard super.becomeFirstResponder() else { return false }
+        focusChanged?(true)
+        return true
+    }
+
+    override func resignFirstResponder() -> Bool {
+        guard super.resignFirstResponder() else { return false }
+        focusChanged?(false)
+        return true
+    }
+
+    override func cancelOperation(_ sender: Any?) {
+        if hasMarkedText() {
+            super.cancelOperation(sender)
+        } else {
+            window?.makeFirstResponder(nil)
+        }
+    }
+
     // AppKit can substitute an emoji font that has no bold trait.
     private static let noteBoldAttribute = NSAttributedString.Key("TopToDo.NoteBold")
 
@@ -129,8 +159,15 @@ private final class NoteTextView: NSTextView {
     private var displayedNote: [TodoNoteRun] = []
     private var noteFontSize: CGFloat = 0
 
-    func update(note: [TodoNoteRun], fontSize: CGFloat) {
-        guard !hasMarkedText(), note != displayedNote || fontSize != noteFontSize else { return }
+    var onSpacingChange: ((NoteLineSpacing) -> Void)?
+    private var spacing = NoteLineSpacing.single
+
+    func update(note: [TodoNoteRun], fontSize: CGFloat, spacing: NoteLineSpacing) {
+        guard !hasMarkedText(), note != displayedNote || fontSize != noteFontSize || self.spacing != spacing else { return }
+        self.spacing = spacing
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineHeightMultiple = Double(spacing.rawValue) ?? 1
+        defaultParagraphStyle = paragraph
         let selection = selectedRange()
         displayedNote = note
         noteFontSize = fontSize
@@ -145,6 +182,8 @@ private final class NoteTextView: NSTextView {
         }
         if content.length == 0 {
             typingAttributes = attributes(for: TodoNoteStyle())
+        } else {
+            typingAttributes[.paragraphStyle] = paragraph
         }
         needsDisplay = true
     }
@@ -216,11 +255,33 @@ private final class NoteTextView: NSTextView {
             item.tag = index
             menu.addItem(item)
         }
+        let spacingMenu = NSMenu()
+        for option in NoteLineSpacing.allCases {
+            let item = NSMenuItem(title: option.rawValue, action: #selector(selectSpacing(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = option
+            item.state = option == spacing ? .on : .off
+            item.setAccessibilityIdentifier("note.spacing.\(option.rawValue)")
+            item.setAccessibilityLabel("\(strings.noteSpacing) \(option.rawValue)")
+            spacingMenu.addItem(item)
+        }
+        menu.addItem(.separator())
+        let spacingItem = menu.addItem(withTitle: strings.noteSpacing, action: nil, keyEquivalent: "")
+        spacingItem.setAccessibilityIdentifier("note.spacing")
+        spacingItem.setAccessibilityLabel(strings.noteSpacing)
+        spacingItem.submenu = spacingMenu
         return menu
+    }
+
+    @objc private func selectSpacing(_ sender: NSMenuItem) {
+        guard let option = sender.representedObject as? NoteLineSpacing else { return }
+        onSpacingChange?(option)
     }
 
     override func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         switch menuItem.action {
+        case #selector(selectSpacing(_:)):
+            return true
         case #selector(changeNoteColor(_:)):
             guard let color = menuItem.representedObject as? TodoNoteColor else { return false }
             menuItem.state = selectionHasStyle { $0.color == color } ? .on : .off
@@ -287,6 +348,9 @@ private final class NoteTextView: NSTextView {
             }
         }
         textStorage.replaceCharacters(in: range, with: replacement)
+        if let defaultParagraphStyle {
+            textStorage.addAttribute(.paragraphStyle, value: defaultParagraphStyle, range: range)
+        }
         setSelectedRange(range)
         didChangeText()
     }
@@ -306,6 +370,7 @@ private final class NoteTextView: NSTextView {
     private func attributes(for style: TodoNoteStyle) -> [NSAttributedString.Key: Any] {
         [
             .foregroundColor: style.color.displayColor,
+            .paragraphStyle: defaultParagraphStyle ?? NSParagraphStyle.default,
             .font: NSFont.systemFont(ofSize: noteFontSize, weight: style.bold ? .bold : .regular),
             Self.noteBoldAttribute: NSNumber(value: style.bold),
             .obliqueness: style.italic ? 0.22 : 0,
